@@ -330,9 +330,18 @@ class Letters(object):
 
         letterIdx=0
         xstart = x+imgWidth
-        xl=0
+        gridRight = xstart+(wordLen+1)*self.letterCellWidth
 
         # draw ref word grid
+
+        # horizontal line for each mode line + last line: each one is drawn full
+        # width instead of one segment per cell, same result with wordLen+1 fewer
+        # objects per row (object creation is the expensive part in Scribus)
+        for r in range(nbWordLines+1) :
+            yl=y+r*self.letterCellHeight
+            line = scribus.createLine(xstart, yl, gridRight, yl)
+            scribus.setLineColor(self.defaultColor, line)
+            objectlist.append(line)
 
         # vertical lines for each letter + last line
         for l in range(wordLen+1) :
@@ -340,12 +349,6 @@ class Letters(object):
             line = scribus.createLine(xl,y,xl,y+tableHeight)
             scribus.setLineColor(self.defaultColor, line)
             objectlist.append(line)
-            # horizontal line for each mode line + last line
-            for r in range(nbWordLines+1) :
-                yl=y+r*self.letterCellHeight
-                line = scribus.createLine(xl, yl, xl+self.letterCellWidth, yl)
-                scribus.setLineColor(self.defaultColor, line)
-                objectlist.append(line)
             # draw mode indicators
             if l==0 :
                 textbox = self.createText( x=xl,
@@ -377,8 +380,7 @@ class Letters(object):
                                   isVerticalAlign=True)
                     objectlist.append(textbox)
 
-        xl = xstart+(wordLen+1)*self.letterCellWidth
-        line = scribus.createLine(xl,y,xl,y+tableHeight)
+        line = scribus.createLine(gridRight,y,gridRight,y+tableHeight)
         scribus.setLineColor(self.defaultColor, line)
         objectlist.append(line)
         scribus.groupObjects(objectlist)
