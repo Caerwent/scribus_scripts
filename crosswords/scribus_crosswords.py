@@ -375,8 +375,7 @@ class GridCreator(object):
         scribus.gotoPage(self.currentPage)
 
         scribus.docChanged(1)
-        scribus.setRedraw(True)
-        scribus.redrawAll()
+        scribus.redrawAll()  # flush the grid page once, but keep batch mode (auto-redraw stays off)
 
         yOffset = self.marginH
         textbox=scribus.createText(self.marginL, yOffset, self.pageWidth-self.marginL-self.marginR, 10)
@@ -439,6 +438,10 @@ def processCrosswords():
 if scribus.haveDoc():
 
     restore_units = scribus.getUnit()   # since there is an issue with units other than points,
+    # batch mode: the grid alone creates hundreds of line objects and Scribus would
+    # refresh the canvas after every command. Disable redraw and refresh once at the
+    # end (see scripter API doc for setRedraw).
+    scribus.setRedraw(False)
 
     #scribus.createCharStyle("keychar", "DejaVu Sans Condensed Bold", 14.0,'','Black',1.0,'',0,0,0,0,0,0,0,0,0,1,1,-50)
     #scribus.createParagraphStyle("name", linespacingmode, linespacing, alignment, leftmargin, rightmargin, gapbefore, gapafter, firstindent, hasdropcap, dropcaplines, dropcapoffset, "charstyle")
@@ -448,7 +451,10 @@ if scribus.haveDoc():
     #scribus.createParagraphStyle(WORD_STYLE,1,7.0,1,0,0,0,0,0,0,0,0,"wordchar")
 
 
-    if(processCrosswords()) :
+    try:
+        processCrosswords()
+    finally:
+        # re-enable redraw and refresh everything once, even if the script failed
         scribus.docChanged(1)
         scribus.setRedraw(True)
         scribus.redrawAll()

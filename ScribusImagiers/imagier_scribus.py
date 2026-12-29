@@ -272,10 +272,15 @@ if scribus.haveDoc():
         csvCreator = CsvCreator()
         csvCreator.createCsvFile( imagier.headers, len(imagier.headers)-1)
     else :
-        imagier.processCsvDataFile()
-        scribus.docChanged(1)
-        scribus.setRedraw(True)
-        scribus.redrawAll()
+        # batch mode: disable the canvas refresh that happens after every card created
+        # and refresh once in the finally clause below (scripter API recommendation)
+        scribus.setRedraw(False)
+        try:
+            imagier.processCsvDataFile()
+        finally:
+            scribus.docChanged(1)
+            scribus.setRedraw(True)
+            scribus.redrawAll()
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)

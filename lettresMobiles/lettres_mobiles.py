@@ -776,12 +776,17 @@ if scribus.haveDoc():
     else :
         pageunits = scribus.getUnit()
         scribus.setUnit(scribus.UNIT_MILLIMETERS)
-        letters.loadCsvDataFile()
-        letters.processData()
-        scribus.docChanged(1)
-        scribus.setRedraw(True)
-        scribus.redrawAll()
-        scribus.setUnit(pageunits)
+        # batch mode: disable the canvas refresh that happens after every object created
+        # and refresh once in the finally clause below (scripter API recommendation)
+        scribus.setRedraw(False)
+        try:
+            letters.loadCsvDataFile()
+            letters.processData()
+        finally:
+            scribus.docChanged(1)
+            scribus.setRedraw(True)
+            scribus.redrawAll()
+            scribus.setUnit(pageunits)
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)

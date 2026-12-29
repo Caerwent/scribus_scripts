@@ -107,13 +107,17 @@ if scribus.haveDoc():
 
     restore_units = scribus.getUnit()   # since there is an issue with units other than points,
 
-    anniversaire = Anniversaire()
-    anniversaire.replaceNameAndAge()
-    anniversaire.setAgeImage()
-
-    scribus.docChanged(1)
-    scribus.setRedraw(True)
-    scribus.redrawAll()
+    # batch mode: disable the canvas refresh that happens after every command
+    # and refresh once in the finally clause below (scripter API recommendation)
+    scribus.setRedraw(False)
+    try:
+        anniversaire = Anniversaire()
+        anniversaire.replaceNameAndAge()
+        anniversaire.setAgeImage()
+    finally:
+        scribus.docChanged(1)
+        scribus.setRedraw(True)
+        scribus.redrawAll()
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)

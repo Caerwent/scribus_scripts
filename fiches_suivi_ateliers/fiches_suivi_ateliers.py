@@ -248,15 +248,19 @@ if scribus.haveDoc():
 
     restore_units = scribus.getUnit()   # since there is an issue with units other than points,
 
-    ficheSuivi = FicheSuiviAtelier()
-    ficheSuivi.findImagesFromPathAndCreateData()
-    ficheSuivi.askForImageNameParsing()
-    ficheSuivi.initCardModel()
-    ficheSuivi.createCardsList()
-
-    scribus.docChanged(1)
-    scribus.setRedraw(True)
-    scribus.redrawAll()
+    # batch mode: disable the canvas refresh that happens after every card created
+    # and refresh once in the finally clause below (scripter API recommendation)
+    scribus.setRedraw(False)
+    try:
+        ficheSuivi = FicheSuiviAtelier()
+        ficheSuivi.findImagesFromPathAndCreateData()
+        ficheSuivi.askForImageNameParsing()
+        ficheSuivi.initCardModel()
+        ficheSuivi.createCardsList()
+    finally:
+        scribus.docChanged(1)
+        scribus.setRedraw(True)
+        scribus.redrawAll()
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)

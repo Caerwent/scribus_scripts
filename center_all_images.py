@@ -42,35 +42,39 @@ if scribus.haveDoc():
     restore_units = scribus.getUnit()   # since there is an issue with units other than points,
     scribus.setUnit(0)			# we switch to points then restore later.
 
-    page = 1
-    pagenum = scribus.pageCount()
-    while (page <= pagenum):
-        scribus.gotoPage(page)
-        objList = scribus.getPageItems()
-        for item in objList:
-            if item[1] == 2: #type 2 == image
-                obj=item[0]
-                try:
-                   resizeImageFrameObj(obj)
-                except Exception as e:
-                    scribus.messageBox('Error:', f'exception {e}')
-                    logging.exception(e)
-            elif item[1] == 12: #type 12 == group
-                scribus.selectObject(item[0])
-                scribus.unGroupObject(item[0])
-                childObjectCount = scribus.selectionCount()
-                for x in range(0, childObjectCount):
-                    obj = scribus.getSelectedObject(x)
-                    if scribus.getObjectType(obj) == "ImageFrame" :
-                         resizeImageFrameObj(obj)
-                scribus.groupObjects()
-        page += 1
-    scribus.setUnit(restore_units)
-    scribus.docChanged(1)
-    scribus.setRedraw(True)
-    scribus.redrawAll()
+    # batch mode: Scribus would refresh the canvas after every command, which is
+    # very slow when touching many images. Disable redraw and refresh once in the
+    # finally clause below (as recommended by the scripter API docs).
+    scribus.setRedraw(False)
+    try:
+        page = 1
+        pagenum = scribus.pageCount()
+        while (page <= pagenum):
+            scribus.gotoPage(page)
+            objList = scribus.getPageItems()
+            for item in objList:
+                if item[1] == 2: #type 2 == image
+                    obj=item[0]
+                    try:
+                        resizeImageFrameObj(obj)
+                    except Exception as e:
+                        scribus.messageBox('Error:', f'exception {e}')
+                        logging.exception(e)
+                elif item[1] == 12: #type 12 == group
+                    scribus.selectObject(item[0])
+                    scribus.unGroupObject(item[0])
+                    childObjectCount = scribus.selectionCount()
+                    for x in range(0, childObjectCount):
+                        obj = scribus.getSelectedObject(x)
+                        if scribus.getObjectType(obj) == "ImageFrame" :
+                            resizeImageFrameObj(obj)
+                    scribus.groupObjects()
+            page += 1
+    finally:
+        scribus.setUnit(restore_units)
+        scribus.docChanged(1)
+        scribus.setRedraw(True)
+        scribus.redrawAll()
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)
-
-

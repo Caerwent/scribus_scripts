@@ -155,13 +155,18 @@ if scribus.haveDoc():
 
     pageunits = scribus.getUnit()
     scribus.setUnit(scribus.UNIT_MILLIMETERS)
-    etiquettes = EtiquettesList()
-    etiquettes.loadCsvDataFile()
-    etiquettes.draw()
-    scribus.docChanged(1)
-    scribus.setRedraw(True)
-    scribus.redrawAll()
-    scribus.setUnit(pageunits)
+    # batch mode: disable the canvas refresh that happens after every object created
+    # and refresh once in the finally clause below (scripter API recommendation)
+    scribus.setRedraw(False)
+    try:
+        etiquettes = EtiquettesList()
+        etiquettes.loadCsvDataFile()
+        etiquettes.draw()
+    finally:
+        scribus.docChanged(1)
+        scribus.setRedraw(True)
+        scribus.redrawAll()
+        scribus.setUnit(pageunits)
 else:
     scribus.messageBox('Error', 'No document open')
     sys.exit(1)
