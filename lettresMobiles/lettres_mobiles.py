@@ -263,7 +263,6 @@ class Letters(object):
         scribus.setText(text, textbox)
         scribus.setTextColor( color, textbox)
         scribus.deselectAll()
-        scribus.selectObject(textbox)
         scribus.setParagraphStyle(paragraphStyle, textbox)
         if isVerticalAlign:
             scribus.setTextVerticalAlignment(scribus.ALIGNV_CENTERED,textbox)

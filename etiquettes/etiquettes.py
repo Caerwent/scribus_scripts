@@ -71,7 +71,6 @@ class EtiquettePolice(object):
             scribus.setTextColor( self.firstCharColor, textbox)
 
         scribus.deselectAll()
-        scribus.selectObject(textbox)
         scribus.setParagraphStyle(self.pStyle, textbox)
         scribus.setTextVerticalAlignment(scribus.ALIGNV_CENTERED,textbox)
         scribus.deselectAll()
