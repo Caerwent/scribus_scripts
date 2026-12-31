@@ -26,6 +26,10 @@ Usage from a script of this repository (in a sub-folder):
     scribus.createCharStyle(name="myStyle", font=selection.fontName,
                             fontsize=selection.size)
 
+To open the dialog as a modal window of an already running Tkinter
+application (and run it inside that application's event loop), pass any
+widget of it as parent: askFontSelection(parent=myFrame).
+
 The preview uses Tk fonts (family name + bold/italic style inferred from the
 Scribus name): if the family is not installed on the Tk side, the preview
 falls back to the default font, but the returned name is always the Scribus
@@ -127,13 +131,21 @@ def get_scribus_font_names():
 class _FontDialog:
     """Picker window ; the instance keeps the result in .result."""
 
-    def __init__(self, title="Sélection de police", initial_font=None):
+    def __init__(self, title="Sélection de police", initial_font=None, parent=None):
         import tkinter as tk
         from tkinter import ttk
         self.tk = tk
         self.result = None
+        # with a parent, the dialog is a modal Toplevel of an existing Tk
+        # application instead of a standalone root window
+        self.owns_root = parent is None
 
-        self.root = tk.Tk()
+        if self.owns_root:
+            self.root = tk.Tk()
+        else:
+            self.root = tk.Toplevel(parent)
+            self.root.transient(parent.winfo_toplevel())
+        self.done = tk.BooleanVar(master=self.root, value=False)
         self.root.title(title)
         self.root.geometry("620x420")
         self.root.minsize(480, 320)
@@ -222,6 +234,8 @@ class _FontDialog:
                     break
         self.listbox.selection_set(idx)
         self.listbox.see(idx)
+        if not self.owns_root:
+            self.root.grab_set()  # modal within the calling application
         self.update_preview()
 
     # ------------------------------------------------------------------ helpers
@@ -280,6 +294,7 @@ class _FontDialog:
             root.destroy()
         except self.tk.TclError:
             pass
+        self.done.set(True)  # releases the caller waiting with wait_variable
         return True
 
     def on_ok(self):
@@ -311,10 +326,17 @@ class _FontDialog:
             self.result = None
 
 
-def askFontSelection(title="Sélection de police", initial_font=None):
-    """Opens the dialog ; returns FontSelection, or None when cancelled."""
-    dialog = _FontDialog(title=title, initial_font=initial_font)
-    dialog.root.mainloop()
+def askFontSelection(title="Sélection de police", initial_font=None, parent=None):
+    """Opens the dialog ; returns FontSelection, or None when cancelled.
+
+    With parent (any widget of an already running Tk application), the dialog
+    opens as a modal window of this application and runs inside its event
+    loop ; without parent, it creates its own window and event loop."""
+    dialog = _FontDialog(title=title, initial_font=initial_font, parent=parent)
+    if dialog.owns_root:
+        dialog.root.mainloop()
+    else:
+        dialog.root.wait_variable(dialog.done)
     return dialog.result
 
 
@@ -338,6 +360,14 @@ if __name__ == "__main__":
         dlg.update_preview()
         dlg.root.update_idletasks()
         dlg.on_cancel()
+        # parent mode: modal Toplevel nested in another Tk application
+        import tkinter as tk
+        host = tk.Tk()
+        dlg2 = _FontDialog(parent=host)
+        assert isinstance(dlg2.root, tk.Toplevel)
+        dlg2.on_ok()  # validates the pre-selected font
+        assert dlg2.result is not None and dlg2.result.fontName in dlg2.fonts
+        host.destroy()
         print("selftest OK (%d fonts)" % len(dlg.fonts))
     else:
         result = askFontSelection()

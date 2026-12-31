@@ -6,8 +6,10 @@ rewritten Calendar.py from Scribus examples. Enjoy.
 MODIFICATIONS for this repository (scribus_scripts), on top of the official
 Scribus CalendarWizard.py:
     * the fonts of the months, of the days of the week and of the dates are
-      chosen by the user in three font_dialog.py dialogs, opened before the
-      calendar options dialog ; cancelling one dialog cancels the script
+      chosen with a "Polices..." button inside the calendar dialog, which
+      opens three font_dialog.py dialogs ; cancelling one of them keeps the
+      previous choice, and without pressing the button the plain document
+      styles are used (as in the original script)
     * each selection (font name, size, color) becomes a document character
       style linked to the paragraph styles used by the calendar frames
     * batch mode: the canvas redraw is disabled while the calendar frames are
@@ -540,10 +542,12 @@ class TkCalendar(Frame):
     """ GUI interface for Scribus calendar wizard.
         It's ugly and very simple. I can say I hate Tkinter :-/"""
 
-    def __init__(self, master=None, fonts=None):
+    def __init__(self, master=None):
         """ Setup the dialog """
-        # fonts chosen before this dialog with the font_dialog.py dialogs
-        self.fonts = fonts
+        # fonts of the calendar elements chosen with the "Polices..." button
+        # (keys "month", "weekday" and "date" -> FontSelection),
+        # empty = plain document styles as in the original script
+        self.fonts = {}
         # reference to the localization dictionary
         self.key = 'English'
         Frame.__init__(self, master)
@@ -601,6 +605,7 @@ class TkCalendar(Frame):
         self.sepMonthsVar = StringVar()
         self.sepMonthsEntry = Entry(self, textvariable=self.sepMonthsVar, width=4)
         # closing/running
+        self.fontsButton = Button(self, text="Polices…", command=self.chooseFonts)
         self.okButton = Button(self, text="OK", width=6, command=self.okButonn_pressed)
         self.cancelButton = Button(self, text="Cancel", command=self.quit)
         # setup values
@@ -645,6 +650,7 @@ class TkCalendar(Frame):
         self.sepMonthsEntry.grid(column=2, row=currRow, sticky=N+W)
         currRow += 3
         self.rowconfigure(currRow, pad=6)
+        self.fontsButton.grid(column=0, row=currRow, sticky=W)
         self.okButton.grid(column=1, row=currRow, sticky=E)
         self.cancelButton.grid(column=2, row=currRow, sticky=W)
         # fill the values
@@ -675,6 +681,31 @@ class TkCalendar(Frame):
             self.monthListbox.selection_set(0, END)
         else:
             self.monthListbox.selection_clear(0, END)
+
+    def chooseFonts(self):
+        """ Open the font_dialog.py dialogs to choose the fonts of the three
+        calendar elements (months, days of the week, dates). Cancelling one
+        dialog aborts the change: the previous selections are kept. """
+        fonts = {}
+        for key, title in (('month', 'Police des mois'),
+                           ('weekday', 'Police des jours de la semaine'),
+                           ('date', 'Police des dates')):
+            current = self.fonts.get(key)
+            selection = askFontSelection(title='Calendrier - ' + title,
+                                         initial_font=current.fontName if current else None,
+                                         parent=self)
+            if selection is None:
+                self.statusVar.set('Sélection de polices annulée : polices actuelles conservées.')
+                return
+            fonts[key] = selection
+        self.fonts = fonts
+        # short summary in the status line, truncated font names keep the window small
+        summary = []
+        for key, label in (('month', 'mois'), ('weekday', 'jours'), ('date', 'dates')):
+            sel = fonts[key]
+            name = sel.fontName if len(sel.fontName) <= 16 else sel.fontName[:15] + '…'
+            summary.append('%s=%s %s' % (label, name, '%g' % sel.size))
+        self.statusVar.set('Polices choisies : ' + ', '.join(summary))
 
     def okButonn_pressed(self):
         """ User variables testing and preparing """
@@ -720,36 +751,13 @@ class TkCalendar(Frame):
         self.master.destroy()
 
 
-def askFonts():
-    """ Ask the user the fonts of the three calendar elements (months, days
-    of the week, dates) ; returns a dict of FontSelection, or None when a
-    dialog is cancelled. """
-    fonts = {}
-    for key, title in (('month', 'Police des mois'),
-                       ('weekday', 'Police des jours de la semaine'),
-                       ('date', 'Police des dates')):
-        selection = askFontSelection(title='Calendrier - ' + title)
-        if selection is None:
-            messageBox('Scribus Calendar Wizard',
-                       'Création du calendrier annulée : police non sélectionnée.',
-                       ICON_INFORMATION)
-            return None
-        fonts[key] = selection
-    return fonts
-
-
 def main():
     """ Application/Dialog loop with Scribus sauce around """
-    statusMessage('Running script...')
-    progressReset()
-    fonts = askFonts()
-    if fonts is None:
-        statusMessage('Cancelled.')
-        progressReset()
-        return
     try:
+        statusMessage('Running script...')
+        progressReset()
         root = Tk()
-        app = TkCalendar(root, fonts)
+        app = TkCalendar(root)
         root.mainloop()
     finally:
         if haveDoc() > 0:
