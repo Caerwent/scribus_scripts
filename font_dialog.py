@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-Sélecteur réutilisable de police (nom, taille, couleur) pour scripts Scribus.
+Reusable font picker (name, size, color) dialog for Scribus scripts.
 
-Boîte de dialogue tkinter offrant :
-  - une liste scrollable des polices disponibles dans Scribus (scribus.getFontNames())
-  - une liste déroulante éditable de tailles (6,8,10,12,14,16,18,20,24,30 pt)
-  - un sélecteur de couleur (tkinter.colorchooser) doublé d'un champ de saisie RVB
-  - un aperçu affichant le nom de la police sélectionnée, dans le style,
-    la couleur et la taille choisis
+The tkinter dialog offers:
+  - a scrollable list of the fonts available in Scribus (scribus.getFontNames())
+  - an editable sizes dropdown (6,8,10,12,14,16,18,20,24,30 pt)
+  - a color picker (tkinter.colorchooser) plus an RGB/hex input field
+  - a preview showing the selected font name, rendered with the chosen
+    style, color and size
 
-Au clic sur OK, askFontSelection() retourne un objet FontSelection avec les
-champs fontName, color (hexa "#RRGGBB") et size (flottant en points).
-Au clic sur Annuler (ou fermeture de la fenêtre), elle retourne None.
+When OK is clicked, askFontSelection() returns a FontSelection object with
+the fontName, color (hex "#RRGGBB") and size (float in points) fields.
+When Cancel is clicked (or the window is closed), it returns None.
 
-Usage depuis un script du dépôt (dans un sous-dossier) :
+Usage from a script of this repository (in a sub-folder):
 
     import sys, os
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,21 +21,22 @@ Usage depuis un script du dépôt (dans un sous-dossier) :
 
     selection = askFontSelection()
     if selection is None:
-        sys.exit(0)                    # annulé par l'utilisateur
+        sys.exit(0)                    # cancelled by the user
     scribus.defineColorRGB("dialogColor", *selection.to_rgb())
-    scribus.createCharStyle(name="maStyle", font=selection.fontName,
+    scribus.createCharStyle(name="myStyle", font=selection.fontName,
                             fontsize=selection.size)
 
-L'aperçu utilise les polices Tk (nom de famille + style gras/italique déduit
-du nom Scribus) : si la famille n'est pas installée côté Tk, l'aperçu retombe
-sur la police par défaut, mais c'est bien le nom Scribus qui est retourné.
+The preview uses Tk fonts (family name + bold/italic style inferred from the
+Scribus name): if the family is not installed on the Tk side, the preview
+falls back to the default font, but the returned name is always the Scribus
+one.
 
-Hors Scribus (test autonome) : python3 font_dialog.py [selftest]
-La liste des polices retombe alors sur les familles connues de Tk.
+Outside Scribus (standalone test): python3 font_dialog.py [selftest]
+The font list then falls back to the families known to Tk.
 
-Note : dans Scribus 1.6, si le dialogue ne s'affiche pas, exécuter le script
-dans l'interpréteur principal du Scripter (les dialogues tkinter sont déjà
-utilisés avec succès par des scripts du dépôt, ex. SetImagesPaths.py).
+Note: in Scribus 1.6, if the dialog does not show up, run the script in the
+Scripter main interpreter (tkinter dialogs are already used successfully by
+scripts of this repository, e.g. SetImagesPaths.py).
 """
 
 import re
@@ -43,8 +44,8 @@ from dataclasses import dataclass
 
 DEFAULT_SIZES = [6, 8, 10, 12, 14, 16, 18, 20, 24, 30]
 
-# mots de style (EN/FR) reconnus en fin de nom de police Scribus,
-# -> (gras, italique) ; les autres mots font partie du nom de famille
+# style words (EN/FR) recognized at the end of a Scribus font name,
+# -> (bold, italic) ; the other words are part of the family name
 _STYLE_TOKENS = {
     "bold": (True, False), "gras": (True, False), "black": (True, False),
     "heavy": (True, False), "semibold": (True, False), "extrabold": (True, False),
@@ -56,23 +57,23 @@ _STYLE_TOKENS = {
 
 @dataclass
 class FontSelection:
-    """Résultat du dialogue : police Scribus, couleur hexa et taille en points."""
+    """Dialog result: Scribus font name, hex color and size in points."""
     fontName: str
     color: str
     size: float
 
     def to_rgb(self):
-        """Couleur au format (rouge, vert, bleu) 0..255, pour defineColorRGB."""
+        """Color as (red, green, blue) 0..255, for use with defineColorRGB."""
         return parse_color(self.color)
 
 
 def _normalize(name):
-    """Clé de comparaison : minuscules sans espaces, tirets ni accents simples."""
+    """Comparison key: lowercase, no spaces, no dashes, no accents."""
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def parse_color(text):
-    """'#RRGGBB', 'RRGGBB' ou 'r,g,b' -> (r,g,b) ; None si invalide."""
+    """'#RRGGBB', 'RRGGBB' or 'r,g,b' -> (r,g,b) ; None when invalid."""
     if not text:
         return None
     text = text.strip()
@@ -89,7 +90,7 @@ def parse_color(text):
 
 
 def parse_size(text):
-    """Taille en points -> float ; None si invalide ou <= 0."""
+    """Size in points -> float ; None when invalid or <= 0."""
     try:
         size = float(str(text).replace(",", "."))
     except (TypeError, ValueError):
@@ -98,7 +99,7 @@ def parse_size(text):
 
 
 def split_font_style(scribus_font):
-    """'Arial Bold Italic' -> ('Arial', gras=True, italique=True)."""
+    """'Arial Bold Italic' -> ('Arial', bold=True, italic=True)."""
     tokens = scribus_font.split()
     bold = italic = False
     while len(tokens) > 1 and tokens[-1].lower() in _STYLE_TOKENS:
@@ -109,7 +110,7 @@ def split_font_style(scribus_font):
 
 
 def get_scribus_font_names():
-    """Liste triée des polices Scribus, ou familles Tk hors Scribus (tests)."""
+    """Sorted list of the Scribus fonts, or Tk families outside Scribus (tests)."""
     try:
         import scribus
         fonts = scribus.getFontNames()
@@ -124,7 +125,7 @@ def get_scribus_font_names():
 
 
 class _FontDialog:
-    """Fenêtre du sélecteur ; l'instance garde le résultat en .result."""
+    """Picker window ; the instance keeps the result in .result."""
 
     def __init__(self, title="Sélection de police", initial_font=None):
         import tkinter as tk
@@ -150,7 +151,7 @@ class _FontDialog:
         main.columnconfigure(1, weight=0)
         main.rowconfigure(0, weight=1)
 
-        # --- liste scrollable des polices ---
+        # --- scrollable fonts list ---
         left = ttk.Frame(main)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
         left.rowconfigure(1, weight=1)
@@ -167,7 +168,7 @@ class _FontDialog:
         self.listbox.bind("<<ListboxSelect>>", lambda e: self.update_preview())
         self.listbox.bind("<Double-Button-1>", lambda e: self.on_ok())
 
-        # --- options : taille, couleur, aperçu ---
+        # --- options: size, color, preview ---
         right = ttk.Frame(main)
         right.grid(row=0, column=1, sticky="nsew")
         right.columnconfigure(1, weight=1)
@@ -201,7 +202,7 @@ class _FontDialog:
         self.preview.grid(row=5, column=0, columnspan=3, sticky="nsew")
         right.rowconfigure(5, weight=1)
 
-        # --- boutons ---
+        # --- buttons ---
         buttons = ttk.Frame(self.root)
         buttons.pack(fill="x", padx=8, pady=(0, 8))
         ttk.Button(buttons, text="OK", command=self.on_ok,
@@ -212,7 +213,7 @@ class _FontDialog:
         self.root.bind("<Return>", lambda e: self.on_ok())
         self.root.protocol("WM_DELETE_WINDOW", self.on_cancel)
 
-        # sélection initiale : police demandée si trouvée, sinon la première
+        # initial selection: the requested font when found, the first one otherwise
         idx = 0
         if initial_font:
             for i, name in enumerate(self.fonts):
@@ -230,7 +231,7 @@ class _FontDialog:
         return self.fonts[sel[0]] if sel else None
 
     def preview_font(self, scribus_font, size):
-        """Police Tk au plus proche du nom Scribus (famille + style déduit)."""
+        """Tk font closest to the Scribus name (family + inferred style)."""
         family, bold, italic = split_font_style(scribus_font)
         for candidate in (scribus_font, family):
             match = self.tk_families.get(_normalize(candidate))
@@ -257,8 +258,8 @@ class _FontDialog:
         size = parse_size(self.size_combo.get())
         rgb = parse_color(self.color_entry.get())
         if name:
-            # afficher le nom de la police dans son propre style/couleur/taille ;
-            # la taille d'affichage est bornée pour garder la fenêtre stable
+            # show the font name in its own style/color/size ; the displayed
+            # size is capped so that the window stays stable
             shown = min(size or 12.0, 48.0)
             self.preview.configure(
                 text=name,
@@ -271,7 +272,7 @@ class _FontDialog:
     # ------------------------------------------------------------------- actions
 
     def _destroy(self):
-        """Détruit la fenêtre une seule fois (Retour + bouton peuvent se chevaucher)."""
+        """Destroy the window only once (Return + button can overlap)."""
         if self.root is None:
             return False
         root, self.root = self.root, None
@@ -311,7 +312,7 @@ class _FontDialog:
 
 
 def askFontSelection(title="Sélection de police", initial_font=None):
-    """Ouvre la boîte de dialogue ; retourne FontSelection ou None (annulé)."""
+    """Opens the dialog ; returns FontSelection, or None when cancelled."""
     dialog = _FontDialog(title=title, initial_font=initial_font)
     dialog.root.mainloop()
     return dialog.result
@@ -320,7 +321,7 @@ def askFontSelection(title="Sélection de police", initial_font=None):
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == "selftest":
-        # validations pures, sans fenêtre
+        # pure validations, without any window
         assert parse_color("#FF8000") == (255, 128, 0)
         assert parse_color("ff8000") == (255, 128, 0)
         assert parse_color("255,128,0") == (255, 128, 0)
@@ -331,13 +332,13 @@ if __name__ == "__main__":
         assert split_font_style("Arial Bold Italic") == ("Arial", True, True)
         assert split_font_style("Belle Allure GS Gras") == ("Belle Allure GS", True, False)
         assert split_font_style("Liberation Serif Regular") == ("Liberation Serif", False, False)
-        # construction + destruction de la fenêtre, sans mainloop
+        # build + destroy the window, without mainloop
         dlg = _FontDialog()
         assert dlg.selected_font_name() in dlg.fonts
         dlg.update_preview()
         dlg.root.update_idletasks()
         dlg.on_cancel()
-        print("selftest OK (%d polices)" % len(dlg.fonts))
+        print("selftest OK (%d fonts)" % len(dlg.fonts))
     else:
         result = askFontSelection()
-        print("Sélection :", result)
+        print("Selection:", result)
