@@ -63,12 +63,14 @@ import os
 import sys
 import calendar
 import datetime
+import logging
+import traceback
 
 try:
     from scribus import *
 except ImportError:
-    print ("This Python script is written for the Scribus scripting interface.")
-    print ("It can only be run from within Scribus.")
+    logging.error ("This Python script is written for the Scribus scripting interface.")
+    logging.error ("It can only be run from within Scribus.")
     sys.exit(1)
 
 try:
@@ -77,6 +79,7 @@ try:
     from tkinter import font
 except ImportError:
     print ("This script requires Python's Tkinter properly installed.")
+    logging.error("This script requires Python's Tkinter properly installed.")
     messageBox('Script failed',
                'This script requires Python\'s Tkinter properly installed.',
                ICON_CRITICAL)
@@ -88,6 +91,11 @@ from font_dialog import askFontSelection
 
 
 localization = {
+'Brezhoneg' :
+    [['Genver', "C'hwevrer", 'Meurzh', 'Ebrel', 'Mae',
+      'Even', 'Gouere', 'Eost', 'Gwengolo',
+      'Here', 'Du', 'Kerzu'],
+     ['Lun', 'Meurzh', "Merc'her", 'Yaou', 'Gwener', 'Sadorn', 'Sul']],
 'Catalan' :
     [['Gener', 'Febrer', 'Març', 'Abril', 'Maig',
       'Juny', 'Juliol', 'Agost', 'Setembre',
@@ -228,21 +236,26 @@ class ScCalendar:
         self.year = year
         self.months = months
         self.lang = lang
+
         # day order
+        self.notWorkedDays = [2,5,6]
         self.dayOrder = localization[self.lang][1]
         if firstDay == calendar.SUNDAY:
             dl = self.dayOrder[:6]
             dl.insert(0, self.dayOrder[6])
             self.dayOrder = dl
+            self.notWorkedDays = [0,3,6]
         self.mycal = calendar.Calendar(firstDay)
         self.layerImg = 'Calendar image'
         self.layerCal = 'Calendar'
         self.pStyleDate = "Date" # paragraph styles
         self.pStyleWeekday = "Weekday"
+        self.pStyleNotWorkedWeekday = "NotWorkedWeekday"
         self.pStyleMonth = "Month"
         self.pStyleWeekNo = "WeekNo"
         self.cStyleDate = "DateChar" # character styles, linked to the paragraph styles
         self.cStyleWeekday = "WeekdayChar"
+        self.cStyleNotWorkedWeekday = "NotWorkedWeekdayChar"
         self.cStyleMonth = "MonthChar"
         # FontSelection objects (fontName/color/size) chosen in the font dialogs,
         # keys "month", "weekday" and "date", filled by TkCalendar before createCalendar()
@@ -324,11 +337,15 @@ class ScCalendar:
                                      self.fonts['month'])
             self.createTextCharStyle(self.cStyleWeekday, 'CalendarWeekdayColor',
                                      self.fonts['weekday'])
+            self.createTextCharStyle(self.cStyleNotWorkedWeekday, 'CalendarNotWorkedWeekdayColor',
+                                     self.fonts['notWorkedWeekday'])
             self.createTextCharStyle(self.cStyleDate, 'CalendarDateColor',
                                      self.fonts['date'])
             createParagraphStyle(name=self.pStyleMonth, charstyle=self.cStyleMonth)
             createParagraphStyle(name=self.pStyleWeekday, alignment=ALIGN_CENTERED,
                                  charstyle=self.cStyleWeekday)
+            createParagraphStyle(name=self.pStyleNotWorkedWeekday, alignment=ALIGN_CENTERED,
+                                 charstyle=self.cStyleNotWorkedWeekday)
             createParagraphStyle(name=self.pStyleDate, alignment=ALIGN_RIGHT,
                                  charstyle=self.cStyleDate)
             createParagraphStyle(name=self.pStyleWeekNo, alignment=ALIGN_RIGHT,
@@ -337,6 +354,7 @@ class ScCalendar:
             # direct programmatic use without the font dialogs: plain styles as before
             createParagraphStyle(name=self.pStyleDate, alignment=ALIGN_RIGHT)
             createParagraphStyle(name=self.pStyleWeekday, alignment=ALIGN_CENTERED)
+            createParagraphStyle(name=self.pStyleNotWorkedWeekday, alignment=ALIGN_CENTERED)
 #           createParagraphStyle(name=self.pStyleWeekday, alignment=ALIGN_RIGHT) # original alignment
             createParagraphStyle(name=self.pStyleMonth)
             createParagraphStyle(name=self.pStyleWeekNo, alignment=ALIGN_RIGHT)
@@ -453,11 +471,14 @@ class ScVerticalCalendar(ScCalendar):
         in the bottom part - top is occupied with empty image frame. """
         # gloden mean
         ScCalendar.setupDocVariables(self)
-        self.gmean = self.height - self.goldenMean(self.height) + self.margint
+        if self.drawSauce:
+            self.gmean = self.height - self.goldenMean(self.height) + self.margint
+        else :
+            self.gmean = self.height
         # calendar size
         self.calHeight = self.height - self.gmean + self.margint
         # rows and cols
-        self.rowSize = self.gmean / 8
+        self.rowSize = self.gmean / 7
         self.colSize = self.width / 7
 
     def setupMasterPage(self):
@@ -468,16 +489,20 @@ class ScVerticalCalendar(ScCalendar):
         rowCnt = 0
         for j in self.dayOrder: # days
             cel = createText(self.marginl + rowCnt*self.colSize,
-                             self.calHeight + self.rowSize,
-                             self.colSize, self.rowSize)
+                             self.calHeight + self.rowSize/2,
+                             self.colSize, self.rowSize/2)
             setText(j, cel)
-            setStyle(self.pStyleWeekday, cel)
+            if rowCnt in self.notWorkedDays :
+                setStyle(self.pStyleNotWorkedWeekday, cel)
+            else :
+                setStyle(self.pStyleWeekday, cel)
+            setTextVerticalAlignment(ALIGNV_CENTERED,cel)
             rowCnt+=1
         closeMasterPage()
 
     def createHeader(self, monthName):
         """ Draw calendar header: Month name """
-        header = createText(self.marginl, self.calHeight, self.width, self.rowSize)
+        header = createText(self.marginl, self.calHeight, self.width, self.rowSize/2)
         setText(monthName, header)
         setStyle(self.pStyleMonth, header)
 
@@ -498,7 +523,7 @@ class ScClassicCalendar(ScVerticalCalendar):
         """ Create a page and draw one month calendar on it """
         self.createLayout()
         self.createHeader(localization[self.lang][0][month])
-        rowCnt = 2
+        rowCnt = 1
         for week in cal:
             colCnt = 0
             for day in week:
@@ -506,10 +531,20 @@ class ScClassicCalendar(ScVerticalCalendar):
                                  self.calHeight + rowCnt * self.rowSize,
                                  self.colSize, self.rowSize)
                 setLineColor("Black", cel)  # comment this out if you do not want border to cells
-                colCnt += 1
+
                 if day.month == month + 1:
                     setText(str(day.day), cel)
                     setStyle(self.pStyleDate, cel)
+                    try:
+                        if colCnt in self.notWorkedDays :
+                            current = self.fonts.get('notWorkedWeekday')
+                            if current :
+                                setTextColor('CalendarNotWorkedWeekdayColor', cel)
+                    except Exception as e :
+                        scribus.messageBox("Calendar", f"Error: {e} trace={traceback.format_exc()}")
+                        logging.exception(e)
+                        return
+                colCnt += 1
             rowCnt += 1
 
 class ScVerticalEventCalendar(ScVerticalCalendar, ScEventCalendar):
@@ -689,6 +724,7 @@ class TkCalendar(Frame):
         fonts = {}
         for key, title in (('month', 'Police des mois'),
                            ('weekday', 'Police des jours de la semaine'),
+                           ('notWorkedWeekday', 'Police des jours non travaillés de la semaine'),
                            ('date', 'Police des dates')):
             current = self.fonts.get(key)
             selection = askFontSelection(title='Calendrier - ' + title,
@@ -701,10 +737,10 @@ class TkCalendar(Frame):
         self.fonts = fonts
         # short summary in the status line, truncated font names keep the window small
         summary = []
-        for key, label in (('month', 'mois'), ('weekday', 'jours'), ('date', 'dates')):
+        for key, label in (('month', 'mois'), ('weekday', 'jours'), ('notWorkedWeekday', 'jours chômés'),  ('date', 'dates')):
             sel = fonts[key]
             name = sel.fontName if len(sel.fontName) <= 16 else sel.fontName[:15] + '…'
-            summary.append('%s=%s %s' % (label, name, '%g' % sel.size))
+            summary.append('%s=%s %s\n' % (label, name, '%g' % sel.size))
         self.statusVar.set('Polices choisies : ' + ', '.join(summary))
 
     def okButonn_pressed(self):
